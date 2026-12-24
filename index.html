@@ -91,6 +91,7 @@ input[type=checkbox]{width:20px;height:20px}
 .h0{background:var(--line)!important}.h1{background:#9be0b8!important}.h2{background:#4fc383!important}.h3{background:#1f9a5c!important}.h4{background:#0b6b3c!important}
 .legend{display:flex;align-items:center;justify-content:flex-end;gap:3px;font-size:12px;color:var(--mute);margin-top:4px}.legend i{width:11px;height:11px;border-radius:2px}
 .quick button{padding:7px 9px}.inst{margin-bottom:0}
+#menu .acc{margin:5px 0}#menu select{width:100%;font:inherit;font-size:16px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:6px}#menu .pv{margin:5px 0}
 </style></head><body><div class="top"><button onclick="menu()" aria-label="Settings and topics">☰</button><button class="title" onclick="show('home')">English Speaking</button><button onclick="theme()" aria-label="Light or dark">◐</button></div><div id="menu" hidden></div><div id="app"></div><div id="toast" role="status" hidden></div>
 <script>
 // [word, hindi, definition, [[rule, explanation, [[english, hindi, why]]]], [exceptions], [mistakes]]
@@ -1315,7 +1316,38 @@ const extra=t=>t[12]?proBody(t[12]):t[8]?`<div class="acc"><button data-r="A" on
 t[9]?t[9].map(f=>`<div class="ex">${spk()}<div class="x">✗ ${f[0]}</div><div class="v">✓ <span class="en">${f[1]}</span></div><small class="why">${f[2]}</small></div>`).join(''):
 t[11]?t[11].map((f,n)=>`<details class="pv" ${n==openP-1?'open':''}><summary><b class="hq">${f[0]}</b></summary><div><div class="ex big1">${spk()}<span class="en">${f[1]}</span></div>${star(keyOf(c,t,n))}<p class="x">✗ ${f[2]}</p><p class="det">${f[3]}</p>${exm(f[4],'और')}</div></details>`).join(''):
 t[10]?`<div class="read">${t[10].e.map(e=>`<span role="button" tabindex="0" onclick="speak(this.textContent)">${e[0]}</span>`).join(' ')}</div><details class="pv"><summary><b>हिंदी अर्थ</b></summary><div><p class="det">${t[10].e.map(e=>e[1]).join(' ')}</p></div></details><h2 class="g">नए शब्द</h2>${t[10].v.map(v=>`<div class="ex">${spk()}<span class="en">${v[0]}</span> <small>${v[1]}</small></div>`).join('')}<h2 class="g">अब अपने शब्दों में बोलें</h2>${li(t[10].q)}`:'';
-function playAll(){const S=window.speechSynthesis;if(!S)return speak('');S.cancel();document.querySelectorAll('#dlg .ex').forEach(x=>speak(x.querySelector('.en').textContent,1,x.classList.contains('rB')?.75:1.1))}
+// ---- voices: the phone supplies them, so real male/female voices are used when present and pitch fills the gaps ----
+let voG='f',voN=0,vpick={},phoneMale=false;
+const FEM=/female|woman|zira|aria|jenny|michelle|\bana\b|samantha|susan|hazel|libby|sonia|maisie|karen|moira|tessa|veena|heera|neerja|kavya|ananya|aashi|sangeeta|\bisha\b|fiona|victoria|allison|\bava\b|\bkate\b|serena|martha|catherine|nicky|joelle|\bzoe\b|emma|kathy|google us english|-x-(tpc|tpf|sfg|iob|iog|gba|gbc|gbg|fis|ahp|cxx|ena|enc)\b/i;
+const MAL=/\bmale\b|\bman\b|david|\bmark\b|\bguy\b|davis|tony|jason|brandon|christopher|\beric\b|jacob|roger|steffan|andrew|brian|ryan|thomas|george|daniel|\balex\b|\bfred\b|\btom\b|aaron|arthur|oliver|rishi|\bravi\b|prabhat|aarav|rehaan|gordon|\bevan\b|nathan|\blee\b|james|william|liam|connor|-x-(iol|iom|tpd|rjs|gbb|gbd|end|ene)\b/i;
+const ODD=/albert|bad news|bahh|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|whisper|wobble|zarvox|good news|junior|ralph|grandma|grandpa|eddy|\bflo\b|reed|rocko|sandy|shelley|princess/i;
+const sexOf=v=>{const x=v.name+' '+v.voiceURI;return FEM.test(x)?'f':MAL.test(x)?'m':''};
+const langOf=v=>v.lang.replace('_','-');
+const allVoices=()=>{const S=window.speechSynthesis,q=v=>/natural|enhanced|premium|neural/i.test(v.name)?0:/google/i.test(v.name)?1:2;return S?S.getVoices().filter(v=>/^en/i.test(v.lang)&&!ODD.test(v.name)&&(navigator.onLine||v.localService)).sort((a,b)=>q(a)-q(b)):[]};
+const KIND={f:['सामान्य','पतली','गहरी'],m:['सामान्य','भारी','युवा']};
+// pitch when the same base voice has to stand in for another style
+const SAME={f:[1,1.25,.85],m:[1,.82,1.18]},SWAP={f:[1.45,1.65,1.3],m:[.65,.5,.8]};
+function chooseVoice(g,n){const A=allVoices(),mine=A.filter(v=>langOf(v)==acc),p=vpick[acc+g+n],own=p&&A.find(v=>v.voiceURI==p);
+if(own)return {v:own,pitch:1,real:true};
+const same=mine.filter(v=>sexOf(v)==g);
+if(same[n])return {v:same[n],pitch:1,real:true};
+if(same.length)return {v:same[0],pitch:SAME[g][n],real:true,shift:n>0};
+// unlabelled voices (usual on Android) are nearly always female
+const plain=mine.filter(v=>!sexOf(v)),far=A.filter(v=>sexOf(v)==g);
+if(!plain.length&&far.length)return {v:far[n]||far[0],pitch:far[n]?1:SAME[g][n],real:true,shift:!far[n]&&n>0,far:true};
+const b=plain[0]||mine[0]||A[0]||null,bs=b&&sexOf(b)||(phoneMale?'m':'f');
+return {v:b,pitch:(bs==g?SAME:SWAP)[g][n],real:bs==g&&n==0,shift:!(bs==g&&n==0),swap:bs!=g,plain:!!b&&!sexOf(b)}}
+function setVoice(o){if('voG' in o)voG=o.voG;if('voN' in o)voN=o.voN;if('acc' in o)acc=o.acc;if('phoneMale' in o)phoneMale=o.phoneMale;if('pick' in o){const k=acc+voG+voN;if(o.pick)vpick[k]=o.pick;else delete vpick[k]}
+mem.set({voG,voN,acc,vpick,phoneMale});const y=document.getElementById('menu').scrollTop;drawMenu();document.getElementById('menu').scrollTop=y;speak('Hello! How are you today?');if(view=='pron')show('pron',undefined,1,1)}
+const esc=x=>x.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function voiceHTML(){const seg=(a,cur,key)=>'<div class="acc">'+a.map(([v,l])=>`<button class="${v===cur?'sel':''}" aria-pressed="${v===cur}" onclick="setVoice({${key}:${typeof v=='number'?v:`'${v}'`}})">${l}</button>`).join('')+'</div>';
+const w=chooseVoice(voG,voN),A=allVoices(),mine=vpick[acc+voG+voN]||'';
+return '<h2>🔊 आवाज़</h2>'+seg([['f','👩 Female'],['m','👨 Male']],voG,'voG')+seg(KIND[voG].map((l,n)=>[n,l]),voN,'voN')+seg(VOICE,acc,'acc')+
+`<p class="m">${!w.v?'इस browser ने अभी कोई English voice नहीं दी। Chrome या Safari में खोलकर देखें।':w.swap?`इस लहज़े में फ़ोन के पास ${voG=='m'?'Male':'Female'} voice नहीं दिखी, इसलिए सुर बदलकर वैसी आवाज़ बनाई है।`:'अभी: '+esc(w.v.name)+(w.far?` (${langOf(w.v)}, चुने हुए लहज़े में नहीं मिली)`:'')+(w.shift?' (सुर बदलकर)':'')}</p>`+(w.plain?`<label>फ़ोन की voice असल में Male है<input type="checkbox" ${phoneMale?'checked':''} onchange="setVoice({phoneMale:this.checked})"></label>`:'')+
+(A.length>1?`<details class="pv"><summary><b>फ़ोन की सारी voices (${A.length})</b></summary><div><p class="m">जो चुनेंगे वह “${voG=='m'?'Male':'Female'}, ${KIND[voG][voN]}” पर लग जाएगी।</p><select onchange="setVoice({pick:this.value})" aria-label="Voice चुनें"><option value="">अपने आप चुनो</option>${A.map(v=>`<option value="${esc(v.voiceURI)}" ${v.voiceURI==mine?'selected':''}>${esc(v.name)} · ${langOf(v)}${sexOf(v)?sexOf(v)=='m'?' · Male':' · Female':''}</option>`).join('')}</select></div></details>`:'')+
+(w.swap?`<details class="pv"><summary><b>असली ${voG=='m'?'Male':'Female'} voice कैसे लाएँ</b></summary><div><p class="det">Android: फ़ोन की Settings में “Text-to-speech” खोजें, Google वाले engine की settings खोलें, voice data में English चुनें और वहाँ दूसरी voice चुनकर download करें। नई voice Male हो तो ऊपर “फ़ोन की voice असल में Male है” पर tick करें।</p><p class="det">iPhone: Settings → Accessibility → Spoken Content → Voices → English में voice download करें, फिर app दोबारा खोलें।</p></div></details>`:'')}
+try{speechSynthesis.addEventListener('voiceschanged',()=>{if(!document.getElementById('menu').hidden)drawMenu()})}catch(e){}
+function playAll(){const S=window.speechSynthesis;if(!S)return speak('');S.cancel();document.querySelectorAll('#dlg .ex').forEach(x=>speak(x.querySelector('.en').textContent,1,x.classList.contains('rB')))}
 let acc='en-US';
 const VOICE=[['en-US','American'],['en-GB','British'],['en-IN','Indian']];
 const spk=()=>'<button class="ic" onclick="say(this)" aria-label="सुनें">🔊</button>';
@@ -1326,10 +1358,10 @@ const exm=(e,tag)=>`<div class="ex">${spk()}${tag?`<span class="tag">${tag}</spa
 let openP=0,allOpen=false;
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,4000)}
 let utt;
-function speak(txt,queue,pitch){const S=window.speechSynthesis,no='यहाँ आवाज़ नहीं चल रही। फ़ाइल को Chrome या Safari में खोलें।';
+function speak(txt,queue,other){const S=window.speechSynthesis,no='यहाँ आवाज़ नहीं चल रही। फ़ाइल को Chrome या Safari में खोलें।';
 if(!S||!window.SpeechSynthesisUtterance)return toast(no);
 if(!queue&&(S.speaking||S.pending))S.cancel();utt=new SpeechSynthesisUtterance(txt.replace(/\([^)]*\)/g,'').replace(/[\u0900-\u097F“”✗✓]/g,' '));
-utt.lang=acc;utt.rate=spd;if(pitch)utt.pitch=pitch;let v=S.getVoices().filter(v=>v.lang.replace('_','-')==acc);if(!navigator.onLine){const L=S.getVoices().filter(x=>x.localService);v=v.filter(x=>x.localService);if(!v.length)v=L.filter(x=>x.lang.startsWith('en'))}if(v.length)utt.voice=v.find(x=>/natural|google|enhanced|premium/i.test(x.name))||v[0];
+const w=chooseVoice(other?(voG=='f'?'m':'f'):voG,voN);utt.lang=w.v?langOf(w.v):acc;utt.rate=spd;utt.pitch=w.pitch;if(w.v)utt.voice=w.v;
 utt.onerror=e=>{if(e.error!='canceled'&&e.error!='interrupted')toast(no)};S.speak(utt)}
 function say(b){if(window.event)event.stopPropagation();const x=b.closest('.ex,.word');if(x.classList.contains('word')&&T[cur]&&T[cur][10])T[cur][10].e.forEach((e,n)=>speak(e[0],n));else speak(x.querySelector('.en').textContent)}
 let cur=0;
@@ -1650,8 +1682,9 @@ const plain=h=>h.replace(/<[^>]+>/g,'');
 function openAt(k,i,n){c=k;[T,Q]=SETS[k];openP=n;show('card',i)}
 function pick(k){c=k;[T,Q]=SETS[k];show('list')}
 const off=new Set();let zoom=1;
-function setZoom(z){zoom=z;mem.set({zoom:z});app.style.zoom=z;menu();menu()}
-function menu(){const m=document.getElementById('menu');m.hidden=!m.hidden;m.innerHTML='<h2>अक्षरों का आकार</h2><div class="acc">'+[[1,'छोटा'],[1.12,'मध्यम'],[1.25,'बड़ा']].map(([z,l])=>`<button class="${zoom==z?'sel':''}" onclick="setZoom(${z})">${l}</button>`).join('')+'</div><h2>कौन से topics दिखें</h2><button onclick="setAll(false)">Select all</button> <button onclick="setAll(true)">Select none</button>'+TOPICS.map((t,k)=>`<label>${t}<input type="checkbox" ${off.has(k)?'':'checked'} onchange="flip(${k})"></label>`).filter((x,k)=>LIVE.includes(k)).join('')+'<button class="done" onclick="menu()">Done</button>'}
+function setZoom(z){zoom=z;mem.set({zoom:z});app.style.zoom=z;drawMenu()}
+function menu(){const m=document.getElementById('menu');m.hidden=!m.hidden;if(!m.hidden){drawMenu();m.scrollTop=0}}
+function drawMenu(){const m=document.getElementById('menu');m.innerHTML=voiceHTML()+'<h2>अक्षरों का आकार</h2><div class="acc">'+[[1,'छोटा'],[1.12,'मध्यम'],[1.25,'बड़ा']].map(([z,l])=>`<button class="${zoom==z?'sel':''}" onclick="setZoom(${z})">${l}</button>`).join('')+'</div><h2>कौन से topics दिखें</h2><button onclick="setAll(false)">Select all</button> <button onclick="setAll(true)">Select none</button>'+TOPICS.map((t,k)=>`<label>${t}<input type="checkbox" ${off.has(k)?'':'checked'} onchange="flip(${k})"></label>`).filter((x,k)=>LIVE.includes(k)).join('')+'<button class="done" onclick="menu()">Done</button>'}
 function flip(k){off.has(k)?off.delete(k):off.add(k);mem.set({off:[...off]});if(view=='home'){show('home');document.getElementById('menu').hidden=false}}
 const nz=x=>x.toLowerCase().normalize('NFD').replace(/\u093C/g,''),hit=(x,q)=>x&&(' '+nz(x)).includes(' '+q);
 function find(q){q=nz(q.trim());let r=[];if(q)for(const k in SETS)if(!off.has(topOf(+k)))SETS[k][0].forEach((t,i)=>{if(hit(t[0],q)||hit(t[1],q))r.push(row('<b>'+t[0]+'</b>',topic(+k)+' · '+CATS[k],`openAt(${k},${i},0)`));t[3].forEach((p,j)=>{if(p[3]&&(hit(p[0],q)||hit(p[3],q)||k==80&&hit(p[5],q)))r.push(row('<b>'+p[0]+'</b>',p[3],`openAt(${k},${i},${j})`))})});if(q&&!off.has(22))SETS[104][0].forEach((t,i)=>t[11].forEach((f,j)=>{if(hit(f[0],q)||hit(f[1],q))r.push(row('<b>'+f[1]+'</b>',f[0],`openAt(104,${i},${j+1})`))}));document.getElementById('res').innerHTML=q?(r.slice(0,40).join('')||'<p class="center">यह शब्द नहीं मिला। दूसरी स्पेलिंग या हिंदी में खोजें।</p>'):''}
@@ -1667,7 +1700,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventLi
 function mark(v,i){const n={v,i,c:+c};try{if(here&&here.v==v&&here.i==i&&(here.c==n.c||v=='home'))history.replaceState(n,'');else if(here){history.replaceState({...here,y:scrollY},'');history.pushState(n,'')}else history.replaceState(n,'')}catch(e){}here=n;if(v=='card')mem.set({last:[n.c,i]})}
 addEventListener('popstate',e=>{const x=e.state;if(!x)return;c=x.c;[T,Q]=SETS[c];here=x;show(x.v,x.i,1);scrollTo(0,x.y||0)});
 addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches&&e.target.matches('[tabindex]'))e.target.click()});
-function show(v,i,old){stopRec();if(!old)mark(v,i);if(window.speechSynthesis)speechSynthesis.cancel();view=v;if(v=='card')cur=i;document.getElementById('menu').hidden=true;allOpen=false;let h='';
+function show(v,i,old,keep){stopRec();if(!old)mark(v,i);if(window.speechSynthesis)speechSynthesis.cancel();view=v;if(v=='card')cur=i;if(!keep)document.getElementById('menu').hidden=true;allOpen=false;let h='';
 if(v=='home'){const G=[['बोलने का अभ्यास',[[18,'Conversations','13 असली situations','pick(100)'],[19,'Daily Sentences','तैयार वाक्य','pick(101)'],[22,'Tricky Sentences','कठिन अनुवाद','pick(104)'],[21,'Reading Aloud','पढ़ो, सुनो, बोलो','pick(103)'],[14,'Pronunciation','Twisters, tips',"show('pron')"],[20,'Common Mistakes','ग़लत और सही','pick(102)']]],
 ['Pro level',[[24,'Say It Professionally','आम से professional','pick(110)'],[30,'Speak for a Minute','timer और recording','pick(116)'],[26,'Pro Conversations','client, raise, interview','pick(112)'],[27,'Meetings & Presenting','शुरू, सवाल, समापन','pick(113)'],[31,'Answer Frameworks','PREP, STAR, SBI','pick(117)'],[28,'Email Writing','8 तैयार emails','pick(114)'],[25,'Power Words','40 असरदार शब्द','pick(111)'],[29,'Advanced Grammar','असर और विनम्रता','pick(115)']]],
 ['शब्द और मुहावरे',[[15,'Vocabulary','200 words, trending भी',"show('vocab')"],[23,'Idioms & Proverbs','मुहावरे, कहावतें',"show('idm')"],[11,'Phrasal Verbs','get up, put off','pick(41)'],[12,'Fixed Expressions','fond of, believe in',"show('fix')"]]],
@@ -1681,7 +1714,7 @@ if(v=='cats')h=head('Preposition','A preposition shows the relationship of a nou
 if(v=='conj')h=head('Conjunction','A conjunction is a word that joins words, phrases or clauses.')+[20,21,22,23].map(k=>row(CATS[k],SETS[k][0].length+' words ›',`pick(${k})`)).join('')+GEN+back('home');
 if(v=='noun')h=head('Noun','A noun is the name of a person, place, thing or idea.')+[30,31].map(k=>row(CATS[k],SETS[k][0].length+' lessons ›',`pick(${k})`)).join('')+back('home');
 if(v=='fix')h=head('Fixed Expressions','Words that are spoken together.')+[50,51,52].map(k=>row(CATS[k],SETS[k][0].length+' phrases ›',`pick(${k})`)).join('')+back('home');
-if(v=='pron')h=head('Pronunciation','जीभ खोलने और साफ़ अंग्रेज़ी बोलने का अभ्यास।')+[70,71].map(k=>row('<b>'+CATS[k]+'</b>',SETS[k][0].length+' lessons ›',`pick(${k})`)).join('')+'<h2>किस लहज़े में सुनना है?</h2><div class="acc">'+VOICE.map(([a,n])=>`<button class="${a==acc?'sel':''}" aria-pressed="${a==acc}" onclick="setAcc('${a}')">${n}</button>`).join('')+'</div><p class="m">Lesson में ऊपर 1× दबाकर रफ़्तार बदलें: 1× सामान्य, 🐢 धीरे, ⚡ तेज़। जो आवाज़ फ़ोन में मौजूद होगी, वही चलेगी।</p>'+back('home');
+if(v=='pron')h=head('Pronunciation','जीभ खोलने और साफ़ अंग्रेज़ी बोलने का अभ्यास।')+[70,71].map(k=>row('<b>'+CATS[k]+'</b>',SETS[k][0].length+' lessons ›',`pick(${k})`)).join('')+'<h2>किस लहज़े में सुनना है?</h2><div class="acc">'+VOICE.map(([a,n])=>`<button class="${a==acc?'sel':''}" aria-pressed="${a==acc}" onclick="setAcc('${a}')">${n}</button>`).join('')+'</div><p class="m">Female या Male आवाज़ ☰ menu में बदलें। Lesson में ऊपर 1× दबाकर रफ़्तार बदलें: 1× सामान्य, 🐢 धीरे, ⚡ तेज़। जो आवाज़ फ़ोन में मौजूद होगी, वही चलेगी।</p>'+back('home');
 if(v=='vocab')h=head('Vocabulary','200 शब्द, हिंदी अर्थ, सही इस्तेमाल और example के साथ।')+[80,81,82,83].map(k=>row('<b>'+CATS[k]+'</b>',SETS[k][0].reduce((n,t)=>n+t[3].length,0)+' words ›',`pick(${k})`)).join('')+back('home');
 if(v=='idm')h=head('Idioms & Proverbs','रोज़ की बातचीत के मुहावरे और कहावतें, सही इस्तेमाल के साथ।')+[84,85].map(k=>row('<b>'+CATS[k]+'</b>',SETS[k][0].reduce((n,t)=>n+t[3].length,0)+' ›',`pick(${k})`)).join('')+back('home');
 if(v=='prog')h=progressHTML();
@@ -1698,6 +1731,6 @@ if(t)h+=finBtn(+c,i);
 else h=c==70?'<div class="word"><div><div class="big">Twister Challenge</div><small>हर twister 3 बार बोलें: धीरे, सामान्य, तेज़</small></div>'+speed()+'</div>'+[...Q].sort(()=>Math.random()-.5).slice(0,5).map(e=>exm(e)).join('')+`<button class="row" onclick="show('card',T.length)">↻ New set of twisters</button>`:head('Practice',c==110?'आम वाक्य को professional ढंग से कहें, फिर मिलाएँ।':c==104?'हिंदी पढ़कर English में बोलें, फिर मिलाएँ।':c==102?'ग़लत वाक्य को ठीक करके बोलें, फिर Show answer दबाएँ।':c==103?'हर सवाल पर ज़ोर से बोलें।':c==71?'पहले ख़ुद सोचें और बोलें, फिर Show answer दबाएँ।':c>=40?'Say it in English aloud, then tap Show answer.':'Fill in the blank. Think first, then tap Show answer.')+quiz()+(c!=70&&Q.length>10?`<button class="row" onclick="show('card',T.length)">↻ New set of questions</button>`:'');
 h+=nav(i);}
 app.innerHTML=h;scrollTo(0,0);if(v=='card'&&openP){const d=document.querySelector('.pv[open]');if(d)d.scrollIntoView();openP=0}}
-{const m=mem.get();if(m.theme)document.documentElement.dataset.theme=m.theme;if(m.acc)acc=m.acc;if(m.spd)spd=m.spd;if(m.zoom)app.style.zoom=zoom=m.zoom;(m.off||[]).forEach(k=>off.add(k))}
+{const m=mem.get();if(m.theme)document.documentElement.dataset.theme=m.theme;if(m.acc)acc=m.acc;if(m.voG)voG=m.voG;if(m.voN)voN=m.voN;if(m.vpick)vpick=m.vpick;if(m.phoneMale)phoneMale=true;if(m.spd)spd=m.spd;if(m.zoom)app.style.zoom=zoom=m.zoom;(m.off||[]).forEach(k=>off.add(k))}
 show('home');
 </script></body></html>
